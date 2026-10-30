@@ -83,7 +83,7 @@ impl Position {
         score
     }
 
-    pub fn find_legal_moves(&mut self) -> Vec<Move> {
+    pub fn find_legal_moves(&self) -> Vec<Move> {
         let initial_board = self.board.clone();
         let possible_moves = self.board.find_current_possible_moves();
         let mut legal_moves = Vec::new();
@@ -115,7 +115,7 @@ impl Position {
             || self.is_stalemate()
     }
 
-    pub fn is_checkmate(&mut self) -> bool {
+    pub fn is_checkmate(&self) -> bool {
         if !self.board.is_in_check() {
             return false;
         }

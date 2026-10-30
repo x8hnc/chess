@@ -38,7 +38,6 @@ pub struct Board {
     black_castle_rights: CastleRights,
     hash: u64,
     zobrist: Zobrist,
-    moves: Vec<Move>,
     move_count: u64,
 }
 
@@ -47,7 +46,6 @@ impl Board {
     pub const BLACK_PAWN_ROW: i8 = 6;
     pub const WHITE_PIECE_ROW: i8 = 0;
     pub const BLACK_PIECE_ROW: i8 = 7;
-    const MAX_MOVE: usize = 300;
 
     pub fn new() -> Self {
         let mut hash = 0;
@@ -80,7 +78,6 @@ impl Board {
             black_castle_rights: CastleRights::new(),
             zobrist,
             hash,
-            moves: Vec::with_capacity(Self::MAX_MOVE),
             move_count: 0,
         }
     }
@@ -301,9 +298,8 @@ impl Board {
         MoveResult::Ok
     }
 
-    pub fn find_current_possible_moves(&mut self) -> &Vec<Move> {
-        self.moves.clear();
-
+    pub fn find_current_possible_moves(&self) -> Vec<Move> {
+        let mut moves = Vec::new();
         for piece_type in PIECE_TYPES {
             let attacking_pieces = match self.turn {
                 Color::White => &self.white_pieces,
@@ -312,11 +308,11 @@ impl Board {
 
             let pieces = attacking_pieces.find_piece(piece_type);
             for piece in pieces {
-                self.find_legal_moves(piece_type, piece, self.turn);
+                moves.extend(self.find_legal_moves(piece_type, piece, self.turn));
             }
         }
 
-        &self.moves
+        moves
     }
 
     pub fn end_turn(&mut self) {
@@ -339,7 +335,7 @@ impl Board {
         self.turn
     }
 
-    fn find_legal_moves(&mut self, piece: Piece, square: Square, color: Color) {
+    fn find_legal_moves(&self, piece: Piece, square: Square, color: Color) -> Vec<Move> {
         match piece {
             Piece::Pawn => self.find_legal_moves_pawn(square, color),
             Piece::Rook => self.find_legal_moves_rook(square, color),
@@ -347,10 +343,11 @@ impl Board {
             Piece::Bishop => self.find_legal_moves_bishop(square, color),
             Piece::Queen => self.find_legal_moves_queen(square, color),
             Piece::King => self.find_legal_moves_king(square, color),
-        };
+        }
     }
 
-    fn find_legal_moves_pawn(&mut self, square: Square, color: Color) {
+    fn find_legal_moves_pawn(&self, square: Square, color: Color) -> Vec<Move> {
+        let mut moves = Vec::new();
         let (move_direction, enemy_pieces, promotion_row, pawn_row) = match color {
             Color::White => (
                 1,
@@ -372,14 +369,14 @@ impl Board {
             && !self.black_pieces.is_occupied(push)
         {
             if push.row() != promotion_row {
-                self.moves.push(Move::new(push, square, None));
+                moves.push(Move::new(push, square, None));
             } else {
-                self.moves.push(Move::new(push, square, Some(Piece::Rook)));
-                self.moves
+                moves.push(Move::new(push, square, Some(Piece::Rook)));
+                moves
                     .push(Move::new(push, square, Some(Piece::Knight)));
-                self.moves
+                moves
                     .push(Move::new(push, square, Some(Piece::Bishop)));
-                self.moves.push(Move::new(push, square, Some(Piece::Queen)));
+                moves.push(Move::new(push, square, Some(Piece::Queen)));
             }
         }
 
@@ -390,7 +387,7 @@ impl Board {
                 && !self.white_pieces.is_occupied(push)
                 && !self.black_pieces.is_occupied(push)
             {
-                self.moves.push(Move::new(jump, square, None));
+                moves.push(Move::new(jump, square, None));
             }
         }
 
@@ -399,15 +396,15 @@ impl Board {
             && (enemy_pieces.is_en_passant(capture_left) || enemy_pieces.is_occupied(capture_left))
         {
             if capture_left.row() != promotion_row {
-                self.moves.push(Move::new(capture_left, square, None));
+                moves.push(Move::new(capture_left, square, None));
             } else {
-                self.moves
+                moves
                     .push(Move::new(capture_left, square, Some(Piece::Rook)));
-                self.moves
+                moves
                     .push(Move::new(capture_left, square, Some(Piece::Knight)));
-                self.moves
+                moves
                     .push(Move::new(capture_left, square, Some(Piece::Bishop)));
-                self.moves
+                moves
                     .push(Move::new(capture_left, square, Some(Piece::Queen)));
             }
         }
@@ -418,21 +415,24 @@ impl Board {
                 || enemy_pieces.is_occupied(capture_right))
         {
             if capture_right.row() != promotion_row {
-                self.moves.push(Move::new(capture_right, square, None));
+                moves.push(Move::new(capture_right, square, None));
             } else {
-                self.moves
+                moves
                     .push(Move::new(capture_right, square, Some(Piece::Rook)));
-                self.moves
+                moves
                     .push(Move::new(capture_right, square, Some(Piece::Knight)));
-                self.moves
+                moves
                     .push(Move::new(capture_right, square, Some(Piece::Bishop)));
-                self.moves
+                moves
                     .push(Move::new(capture_right, square, Some(Piece::Queen)));
             }
         }
+
+        moves
     }
 
-    fn find_legal_moves_rook(&mut self, square: Square, color: Color) {
+    fn find_legal_moves_rook(&self, square: Square, color: Color) -> Vec<Move> {
+        let mut moves = Vec::new();
         let move_directions = [(1, 0), (-1, 0), (0, 1), (0, -1)];
         let (frienly_pieces, enemy_pieces) = match color {
             Color::White => (&self.white_pieces, &self.black_pieces),
@@ -449,20 +449,23 @@ impl Board {
                 }
 
                 if enemy_pieces.is_occupied(new_square) {
-                    self.moves.push(Move::new(new_square, square, None));
+                    moves.push(Move::new(new_square, square, None));
                     break;
                 }
 
-                self.moves.push(Move::new(new_square, square, None));
+                moves.push(Move::new(new_square, square, None));
                 new_square = Square::new(
                     new_square.row() + direction.0,
                     new_square.column() + direction.1,
                 );
             }
         }
+
+        moves
     }
 
-    fn find_legal_moves_bishop(&mut self, square: Square, color: Color) {
+    fn find_legal_moves_bishop(&self, square: Square, color: Color) -> Vec<Move> {
+        let mut moves = Vec::new();
         let move_directions = [(1, 1), (-1, -1), (-1, 1), (1, -1)];
         let (frienly_pieces, enemy_pieces) = match color {
             Color::White => (&self.white_pieces, &self.black_pieces),
@@ -478,20 +481,23 @@ impl Board {
                 }
 
                 if enemy_pieces.is_occupied(new_square) {
-                    self.moves.push(Move::new(new_square, square, None));
+                    moves.push(Move::new(new_square, square, None));
                     break;
                 }
 
-                self.moves.push(Move::new(new_square, square, None));
+                moves.push(Move::new(new_square, square, None));
                 new_square = Square::new(
                     new_square.row() + direction.0,
                     new_square.column() + direction.1,
                 );
             }
         }
+
+        moves
     }
 
-    fn find_legal_moves_knight(&mut self, square: Square, color: Color) {
+    fn find_legal_moves_knight(&self, square: Square, color: Color) -> Vec<Move> {
+        let mut moves = Vec::new();
         let move_directions = [
             (-2, -1),
             (-2, 1),
@@ -519,16 +525,21 @@ impl Board {
                 continue;
             }
 
-            self.moves.push(Move::new(new_square, square, None));
+            moves.push(Move::new(new_square, square, None));
         }
+
+        moves
     }
 
-    fn find_legal_moves_queen(&mut self, square: Square, color: Color) {
-        self.find_legal_moves_rook(square, color);
-        self.find_legal_moves_bishop(square, color);
+    fn find_legal_moves_queen(&self, square: Square, color: Color) -> Vec<Move> {
+        let mut moves = self.find_legal_moves_rook(square, color);
+        moves.extend(self.find_legal_moves_bishop(square, color));
+
+        moves
     }
 
-    fn find_legal_moves_king(&mut self, square: Square, color: Color) {
+    fn find_legal_moves_king(&self, square: Square, color: Color) -> Vec<Move> {
+        let mut moves = Vec::new();
         let move_directions = [
             (1, -1),
             (1, 0),
@@ -556,18 +567,20 @@ impl Board {
                 continue;
             }
 
-            self.moves.push(Move::new(new_square, square, None));
+            moves.push(Move::new(new_square, square, None));
         }
 
         if can_castle.left() && self.is_castle_available(color, -1) {
             let left_two = Square::new(square.row(), square.column() - 2);
-            self.moves.push(Move::new(left_two, square, None));
+            moves.push(Move::new(left_two, square, None));
         }
 
         if can_castle.right() && self.is_castle_available(color, 1) {
             let right_two = Square::new(square.row(), square.column() + 2);
-            self.moves.push(Move::new(right_two, square, None));
+            moves.push(Move::new(right_two, square, None));
         }
+
+        moves
     }
 
     fn is_castle_available(&self, color: Color, direction: i8) -> bool {
@@ -894,7 +907,6 @@ impl Clone for Board {
             black_castle_rights: self.black_castle_rights.clone(),
             hash: self.hash,
             zobrist: self.zobrist.clone(),
-            moves: Vec::with_capacity(Self::MAX_MOVE),
             move_count: self.move_count,
         }
     }

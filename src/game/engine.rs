@@ -12,7 +12,7 @@ use crate::{
     },
 };
 
-pub fn search(size: usize, mut position: Position, depth: usize) -> Move {
+pub fn search(size: usize, position: Position, depth: usize) -> Move {
     let (sender, receiver) = mpsc::channel();
     let receiver = Arc::new(Mutex::new(receiver));
 
