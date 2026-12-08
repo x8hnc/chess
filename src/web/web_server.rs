@@ -60,17 +60,15 @@ impl<'a> WebServer<'a> {
     }
 
     fn status_line(code: u16, message: Option<&str>) -> String {
-        let protocol = "HTTP/1.1";
-
         if code >= 200 && code < 300 {
-            format!("{protocol} Ok")
+            format!("HTTP/1.1 Ok")
         } else if code >= 400 && code < 500 {
             match message {
-                Some(message) => format!("{protocol} {message}"),
-                None => format!("{protocol} Bad Request"),
+                Some(message) => format!("HTTP/1.1 {message}"),
+                None => format!("HTTP/1.1 Bad Request"),
             }
         } else if code >= 500 && code < 600 {
-            format!("{protocol} Internal Server Error")
+            format!("HTTP/1.1 Internal Server Error")
         } else {
             unreachable!()
         }
