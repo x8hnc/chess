@@ -1,7 +1,7 @@
 
 # Chess Engine
 
-A chess engine with both a web-based UI and a terminal TUI. The engine supports configurable search depth and thread count.
+A chess engine with both a web-based UI and a terminal TUI. The engine supports configurable search depth and thread count. As a challenge it is made without any third party dependencies.
 
 ## Usage
 

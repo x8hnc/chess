@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::{tui::Tui, web::WebUI};
+use crate::{tui::Tui, web::web_server::WebServer};
 
 mod board;
 mod game;
@@ -88,7 +88,7 @@ fn main() -> Result<(), ()> {
     if options.run_tui {
         Tui::new(options).start();
     } else {
-        WebUI::new("127.0.0.1:8585", options).unwrap().start();
+        WebServer::new("127.0.0.1:8585", options).unwrap().start();
     }
     Ok(())
 }
