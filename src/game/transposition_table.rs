@@ -92,15 +92,17 @@ impl TranspositionTable {
     pub fn insert(&self, entry: TTEntry) {
         let index = self.hash_to_index(entry.hash);
         let existing = &mut unsafe { &mut *self.entries.get() }[index];
+        let lock = existing.lock.lock();
+
         if entry.depth < existing.depth {
             return;
         }
-        let lock = existing.lock.lock();
 
         existing.hash = entry.hash;
         existing.score = entry.score;
         existing.depth = entry.depth;
         existing.bound = entry.bound;
+        existing.best_move = entry.best_move;
 
         drop(lock);
     }

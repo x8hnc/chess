@@ -181,7 +181,7 @@ fn negamax(
 
         position.undo();
 
-        if score == Chess::CHECKMATE_SCORE {
+        if score >= Chess::CHECKMATE_SCORE {
             return score;
         }
 
