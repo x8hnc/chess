@@ -5,13 +5,13 @@ struct Splitmix64 {
 }
 
 impl Splitmix64 {
-    fn new() -> Self {
+    const fn new() -> Self {
         Splitmix64 {
             state: 0,
         }
     }
 
-    fn next_int(&mut self) -> u64 {
+    const fn next_int(&mut self) -> u64 {
         let mut z = self.state.wrapping_add(0x9e3779b97f4a7c15);
         self.state = z;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
@@ -33,23 +33,28 @@ pub struct Zobrist {
 }
 
 impl Zobrist {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         let mut random = Splitmix64::new();
 
         let mut white_piece_hashes = [[0; 64]; 6];
         let mut black_piece_hashes = [[0; 64]; 6];
 
-        for p in 0..6 {
-            for s in 0..64 {
+        let mut p = 0;
+        while p < 6 {
+            let mut s = 0;
+            while s < 64 {
                 white_piece_hashes[p][s] = random.next_int();
                 black_piece_hashes[p][s] = random.next_int();
+                s += 1;
             }
+            p += 1;
         }
 
         let mut en_passant_hashes = [0; 8];
-
-        for f in &mut en_passant_hashes {
-            *f = random.next_int();
+        let mut f = 0;
+        while f < 8 {
+            en_passant_hashes[f] = random.next_int();
+            f += 1;
         }
 
         let white_castle_left_hash = random.next_int();

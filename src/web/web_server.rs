@@ -61,14 +61,14 @@ impl<'a> WebServer<'a> {
 
     fn status_line(code: u16, message: Option<&str>) -> String {
         if code >= 200 && code < 300 {
-            format!("HTTP/1.1 Ok")
+            format!("HTTP/1.1 {code} Ok")
         } else if code >= 400 && code < 500 {
             match message {
-                Some(message) => format!("HTTP/1.1 {message}"),
-                None => format!("HTTP/1.1 Bad Request"),
+                Some(message) => format!("HTTP/1.1 {code} {message}"),
+                None => format!("HTTP/1.1 {code} Bad Request"),
             }
         } else if code >= 500 && code < 600 {
-            format!("HTTP/1.1 Internal Server Error")
+            format!("HTTP/1.1 {code} Internal Server Error")
         } else {
             unreachable!()
         }

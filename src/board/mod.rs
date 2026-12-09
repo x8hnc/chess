@@ -37,7 +37,7 @@ pub struct Board {
     white_castle_rights: CastleRights,
     black_castle_rights: CastleRights,
     hash: u64,
-    zobrist: Zobrist,
+    zobrist: &'static Zobrist,
     move_count: u64,
 }
 
@@ -47,11 +47,10 @@ impl Board {
     pub const WHITE_PIECE_ROW: i8 = 0;
     pub const BLACK_PIECE_ROW: i8 = 7;
 
-    pub fn new() -> Self {
+    pub fn new(zobrist: &'static Zobrist) -> Self {
         let mut hash = 0;
         let white_pieces = PieceSet::new(Color::White);
         let black_pieces = PieceSet::new(Color::Black);
-        let zobrist = Zobrist::new();
 
         for piece in PIECE_TYPES {
             for square in white_pieces.find_piece(piece) {
@@ -82,16 +81,7 @@ impl Board {
         }
     }
 
-    pub fn is_attack(&self, movement: Move) -> bool {
-        let enemy_pieces = match self.turn {
-            Color::White => &self.black_pieces,
-            Color::Black => &self.white_pieces,
-        };
-
-        enemy_pieces.is_occupied(movement.to())
-    }
-
-    fn move_context<'a>(&'a mut self) -> MoveContext<'a> {
+    fn move_context<'b>(&'b mut self) -> MoveContext<'b> {
         match self.turn {
             Color::White => MoveContext {
                 friendly_pieces: &mut self.white_pieces,
@@ -281,6 +271,7 @@ impl Board {
             } else if let Some(promoted_piece) = movement.promotion() {
                 Self::handle_promotion(&mut ctx, &movement, promoted_piece, &mut new_hash);
             }
+            Self::handle_capture(&mut ctx, &movement, &mut new_hash);
         } else if move_was_castle {
             Self::handle_castle(&mut ctx, &movement, &mut new_hash);
         } else {
@@ -372,10 +363,8 @@ impl Board {
                 moves.push(Move::new(push, square, None));
             } else {
                 moves.push(Move::new(push, square, Some(Piece::Rook)));
-                moves
-                    .push(Move::new(push, square, Some(Piece::Knight)));
-                moves
-                    .push(Move::new(push, square, Some(Piece::Bishop)));
+                moves.push(Move::new(push, square, Some(Piece::Knight)));
+                moves.push(Move::new(push, square, Some(Piece::Bishop)));
                 moves.push(Move::new(push, square, Some(Piece::Queen)));
             }
         }
@@ -398,14 +387,10 @@ impl Board {
             if capture_left.row() != promotion_row {
                 moves.push(Move::new(capture_left, square, None));
             } else {
-                moves
-                    .push(Move::new(capture_left, square, Some(Piece::Rook)));
-                moves
-                    .push(Move::new(capture_left, square, Some(Piece::Knight)));
-                moves
-                    .push(Move::new(capture_left, square, Some(Piece::Bishop)));
-                moves
-                    .push(Move::new(capture_left, square, Some(Piece::Queen)));
+                moves.push(Move::new(capture_left, square, Some(Piece::Rook)));
+                moves.push(Move::new(capture_left, square, Some(Piece::Knight)));
+                moves.push(Move::new(capture_left, square, Some(Piece::Bishop)));
+                moves.push(Move::new(capture_left, square, Some(Piece::Queen)));
             }
         }
 
@@ -417,14 +402,10 @@ impl Board {
             if capture_right.row() != promotion_row {
                 moves.push(Move::new(capture_right, square, None));
             } else {
-                moves
-                    .push(Move::new(capture_right, square, Some(Piece::Rook)));
-                moves
-                    .push(Move::new(capture_right, square, Some(Piece::Knight)));
-                moves
-                    .push(Move::new(capture_right, square, Some(Piece::Bishop)));
-                moves
-                    .push(Move::new(capture_right, square, Some(Piece::Queen)));
+                moves.push(Move::new(capture_right, square, Some(Piece::Rook)));
+                moves.push(Move::new(capture_right, square, Some(Piece::Knight)));
+                moves.push(Move::new(capture_right, square, Some(Piece::Bishop)));
+                moves.push(Move::new(capture_right, square, Some(Piece::Queen)));
             }
         }
 
@@ -906,7 +887,7 @@ impl Clone for Board {
             white_castle_rights: self.white_castle_rights.clone(),
             black_castle_rights: self.black_castle_rights.clone(),
             hash: self.hash,
-            zobrist: self.zobrist.clone(),
+            zobrist: self.zobrist,
             move_count: self.move_count,
         }
     }

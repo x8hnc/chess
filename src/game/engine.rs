@@ -12,20 +12,33 @@ use crate::{
     },
 };
 
-pub fn search(size: usize, position: Position, depth: usize) -> Move {
+pub fn search(size: usize, position: Position, depth: usize, tt: Arc<TranspositionTable>) -> Move {
+    let mut best_move = None;
+    for current_depth in 1..=depth {
+        best_move = Some(
+            search_at_depth(size, position.clone(), current_depth, tt.clone())
+        );
+    }
+
+    best_move.unwrap()
+}
+
+pub fn search_at_depth(
+    size: usize,
+    position: Position,
+    current_depth: usize,
+    tt: Arc<TranspositionTable>,
+) -> Move {
     let (sender, receiver) = mpsc::channel();
     let receiver = Arc::new(Mutex::new(receiver));
 
     let mut threads = Vec::with_capacity(size);
 
-    let mut moves = position.find_legal_moves();
-    position.order_moves(&mut moves);
+    let moves = position.find_legal_moves();
 
     for &movement in &moves {
         sender.send(movement).unwrap();
     }
-
-    let tt = Arc::new(TranspositionTable::new(Chess::TT_CAPACITY));
 
     for _ in 0..size {
         threads.push(worker(
@@ -33,7 +46,7 @@ pub fn search(size: usize, position: Position, depth: usize) -> Move {
             position.clone(),
             moves[0],
             i32::MIN,
-            depth,
+            current_depth,
             tt.clone(),
         ));
     }
@@ -58,7 +71,7 @@ fn worker(
     mut position: Position,
     mut best_move: Move,
     mut best_eval: i32,
-    depth: usize,
+    current_depth: usize,
     tt: Arc<TranspositionTable>,
 ) -> JoinHandle<(Move, i32)> {
     thread::spawn(move || {
@@ -67,9 +80,10 @@ fn worker(
             match message {
                 Ok(movement) => {
                     position.save();
-                    position.make_move(movement);
+                    position.make_move(movement, true);
 
-                    let eval = -negamax(&mut position, depth - 1, i32::MIN + 1, i32::MAX, tt.clone());
+                    let eval =
+                        -negamax(&mut position, current_depth - 1, i32::MIN + 1, i32::MAX, tt.clone());
 
                     position.undo();
 
@@ -90,20 +104,12 @@ fn worker(
 
 fn negamax(
     position: &mut Position,
-    depth: usize,
+    current_depth: usize,
     mut alpha: i32,
     mut beta: i32,
     tt: Arc<TranspositionTable>,
 ) -> i32 {
-    if position.is_checkmate() {
-        let mut score = -Chess::CHECKMATE_SCORE;
-        score -= depth as i32 * Chess::EXTRA_TURN_SCORE;
-        return score;
-    } else if position.is_draw() {
-        return 0;
-    }
-
-    if depth == 0 {
+    if current_depth == 0 {
         return position.evaluate();
     }
 
@@ -111,16 +117,15 @@ fn negamax(
     let beta_orig = beta;
     let mut best = i32::MIN;
     let position_hash = position.hash();
-
-    let mut legal_moves = position.find_legal_moves();
-    position.order_moves(&mut legal_moves);
+    let mut best_move = None;
 
     if let Some(entry) = tt.get(position_hash) {
-        if entry.score() == Chess::CHECKMATE_SCORE {
+        best_move = entry.best_move();
+        if entry.score() >= Chess::CHECKMATE_SCORE {
             return entry.score();
         }
 
-        if entry.depth() as usize >= depth {
+        if entry.depth() as usize >= current_depth {
             match entry.bound() {
                 Bound::Exact => {
                     return entry.score();
@@ -149,11 +154,30 @@ fn negamax(
         }
     }
 
+    let mut legal_moves = position.find_legal_moves();
+    if legal_moves.len() == 0 {
+        if position.board().is_in_check() {
+            let mut score = -Chess::CHECKMATE_SCORE;
+            score -= current_depth as i32 * Chess::EXTRA_TURN_SCORE;
+            return score;
+        } else {
+            return 0;
+        }
+    }
+
+    if let Some(movement) = best_move {
+        if let Some(index) = legal_moves.iter().position(|&m| m == movement) {
+            legal_moves.swap(0, index);
+        }
+    }
+
+    let mut best_move = legal_moves[0];
+
     for m in legal_moves.into_iter() {
         position.save();
-        position.make_move(m);
+        position.make_move(m, true);
 
-        let score = -negamax(position, depth - 1, -beta, -alpha, tt.clone());
+        let score = -negamax(position, current_depth - 1, -beta, -alpha, tt.clone());
 
         position.undo();
 
@@ -163,6 +187,7 @@ fn negamax(
 
         if best <= score {
             best = score;
+            best_move = m;
         }
 
         alpha = alpha.max(score);
@@ -180,6 +205,12 @@ fn negamax(
         Bound::Exact
     };
 
-    tt.insert(TTEntry::new(position_hash, depth as u8, best, bound));
+    tt.insert(TTEntry::new(
+        position_hash,
+        current_depth as u8,
+        best,
+        bound,
+        Some(best_move),
+    ));
     best
 }

@@ -1,20 +1,22 @@
-use std::time::{Duration, Instant};
+use std::{sync::Arc, time::{Duration, Instant}};
 
 use crate::{
     board::{
         Board,
         movement::{Move, MoveResult},
         piece::Color,
-    },
-    game::{
-        engine, position::Position, transposition_table::TranspositionTable
+    }, game::{
+        engine, position::Position, transposition_table::TranspositionTable, zobrist::Zobrist
     },
 };
+
+const ZOBRIST: Zobrist = Zobrist::new();
 
 pub struct Chess {
     position: Position,
     threads: usize,
     depth: usize,
+    tt: Arc<TranspositionTable>,
 }
 
 impl Chess {
@@ -23,20 +25,16 @@ impl Chess {
     pub const EXTRA_TURN_SCORE: i32 = 10;
 
     pub fn new(depth: usize, threads: usize) -> Self {
-        let mut ttables = Vec::with_capacity(threads);
-        for _ in 0..threads {
-            ttables.push(TranspositionTable::new(1));
-        }
-
         Self {
-            position: Position::new(),
+            position: Position::new(&ZOBRIST),
             threads,
             depth,
+            tt: Arc::new(TranspositionTable::new(Self::TT_CAPACITY)),
         }
     }
 
     pub fn reset(&mut self) {
-        self.position = Position::new();
+        self.position = Position::new(&ZOBRIST);
     }
 
     pub fn turn(&self) -> Color {
@@ -45,13 +43,13 @@ impl Chess {
 
     pub fn search(&mut self) -> (Move, Duration) {
         let now = Instant::now();
-        let best_move = engine::search(self.threads, self.position.clone(), self.depth);
+        let best_move = engine::search(self.threads, self.position.clone(), self.depth, self.tt.clone());
         let elapsed = now.elapsed();
         (best_move, elapsed)
     }
 
     pub fn make_move(&mut self, movement: Move) -> MoveResult {
-        let result = self.position.make_move(movement);
+        let result = self.position.make_move(movement, false);
         if result == MoveResult::Illegal {
             return result;
         }

@@ -1,5 +1,7 @@
 use std::{cell::UnsafeCell, sync::Mutex};
 
+use crate::board::movement::Move;
+
 pub struct TranspositionTable {
     entries: UnsafeCell<Vec<TTEntry>>,
 }
@@ -18,6 +20,7 @@ pub struct TTEntry {
     score: i32,
     depth: u8,
     bound: Bound,
+    best_move: Option<Move>,
     lock: Mutex<()>,
 }
 
@@ -25,6 +28,7 @@ pub struct TTData {
     score: i32,
     depth: u8,
     bound: Bound,
+    best_move: Option<Move>,
 }
 
 impl TTData {
@@ -39,16 +43,21 @@ impl TTData {
     pub fn bound(&self) -> Bound {
         self.bound
     }
+
+    pub fn best_move(&self) -> Option<Move> {
+        self.best_move
+    }
 }
 
 impl TTEntry {
-    pub fn new(hash: u64, depth: u8, score: i32, bound: Bound) -> Self {
+    pub fn new(hash: u64, depth: u8, score: i32, bound: Bound, best_move: Option<Move>) -> Self {
         Self {
             hash,
             depth,
             score,
             bound,
             lock: Mutex::new(()),
+            best_move,
         }
     }
 
@@ -57,6 +66,7 @@ impl TTEntry {
             score: self.score,
             depth: self.depth,
             bound: self.bound,
+            best_move: self.best_move,
         }
     }
 }
@@ -82,6 +92,9 @@ impl TranspositionTable {
     pub fn insert(&self, entry: TTEntry) {
         let index = self.hash_to_index(entry.hash);
         let existing = &mut unsafe { &mut *self.entries.get() }[index];
+        if entry.depth < existing.depth {
+            return;
+        }
         let lock = existing.lock.lock();
 
         existing.hash = entry.hash;

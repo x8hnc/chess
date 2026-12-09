@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use crate::board::{
+use crate::{board::{
     Board,
     movement::{Move, MoveResult},
     piece::{Color, PIECE_TYPES, Piece},
-};
+}, game::zobrist::Zobrist};
 
 #[derive(Clone)]
 pub struct Position {
@@ -14,25 +14,14 @@ pub struct Position {
 }
 
 impl Position {
-    pub fn new() -> Self {
-        let board = Board::new();
+    pub fn new(zobrist: &'static Zobrist) -> Self {
+        let board = Board::new(zobrist);
         let mut board_history = HashMap::new();
         board_history.insert(board.hash(), 1);
         Self {
             board,
             undo_stack: Vec::new(),
             board_history,
-        }
-    }
-
-    pub fn order_moves(&self, moves: &mut [Move]) {
-        let mut i = 0;
-
-        for j in 0..moves.len() {
-            if self.board.is_attack(moves[j]) {
-                moves.swap(i, j);
-                i += 1;
-            }
         }
     }
 
@@ -155,9 +144,11 @@ impl Position {
         legal_moves.contains(&movement)
     }
 
-    pub fn make_move(&mut self, movement: Move) -> MoveResult {
-        if !self.is_legal(movement) {
-            return MoveResult::Illegal;
+    pub fn make_move(&mut self, movement: Move, skip_legality_check: bool) -> MoveResult {
+        if !skip_legality_check {
+            if !self.is_legal(movement) {
+                return MoveResult::Illegal;
+            }
         }
 
         let result = self.board.make_move(movement);
@@ -166,7 +157,8 @@ impl Position {
         }
 
         self.board.end_turn();
-        *self.board_history.entry(self.board.hash()).or_insert(0) += 1;
+        // FIXME board history is not restored during search
+        // *self.board_history.entry(self.board.hash()).or_insert(0) += 1;
 
         MoveResult::Ok
     }

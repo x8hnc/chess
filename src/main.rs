@@ -48,6 +48,11 @@ fn main() -> Result<(), ()> {
                     return Err(());
                 }
             };
+            if options.thread_count == 0 {
+                eprintln!("Number of threads cannot be 0");
+                return Err(());
+            }
+
             threads_next = false;
             continue;
         } else if depth_next {
@@ -58,6 +63,11 @@ fn main() -> Result<(), ()> {
                     return Err(());
                 }
             };
+            if options.depth == 0 {
+                eprintln!("Depth cannot be 0");
+                return Err(());
+            }
+
             depth_next = false;
             continue;
         }
@@ -81,6 +91,16 @@ fn main() -> Result<(), ()> {
                 return Err(());
             }
         }
+    }
+
+    if threads_next {
+        eprintln!("Number of threads not specified");
+        return Err(());
+    }
+
+    if depth_next {
+        eprintln!("Depth not specified");
+        return Err(());
     }
 
     options.force_white_bottom = options.play_white || options.force_white_bottom;
