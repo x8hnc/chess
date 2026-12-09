@@ -114,7 +114,12 @@ impl<'a> WebServer<'a> {
         }
     }
 
-    fn handle_request(&mut self, stream: &mut TcpStream, should_reset: &mut bool, bot_turn: &mut bool) {
+    fn handle_request(
+        &mut self,
+        stream: &mut TcpStream,
+        should_reset: &mut bool,
+        bot_turn: &mut bool,
+    ) {
         let (status_line, contents) = match Self::get_request_type(&stream) {
             RequestType::ResourceOk(content) => (Self::status_line(200, None), content),
             RequestType::ResourceErr => (Self::status_line(500, None), String::new()),

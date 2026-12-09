@@ -27,6 +27,7 @@ body {
 
     cursor: pointer;
 }
+
 #game {
     display: flex;
     flex-direction: column;

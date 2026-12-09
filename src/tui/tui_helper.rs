@@ -1,5 +1,6 @@
 use crate::{
-    board::piece::Color, tui::terminal::{self, BLACK_FOREGROUND, END_COLOR, WHITE_FOREGROUND}
+    board::piece::Color,
+    tui::terminal::{self, BLACK_FOREGROUND, END_COLOR, WHITE_FOREGROUND},
 };
 
 const CURRENT_TURN_LINE: usize = 0;
@@ -23,11 +24,7 @@ pub fn print_board(board: &str, bot_move: bool) {
     }
     terminal::move_cursor_to(BOARD_START_LINE);
 
-    let prompt = if bot_move {
-        BOT_PROMPT
-    } else {
-        USER_PROMPT
-    };
+    let prompt = if bot_move { BOT_PROMPT } else { USER_PROMPT };
 
     println!("{}\n{}", board_string, prompt);
 }

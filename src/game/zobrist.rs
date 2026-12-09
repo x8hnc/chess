@@ -1,4 +1,7 @@
-use crate::board::{piece::{Color, Piece}, square::Square};
+use crate::board::{
+    piece::{Color, Piece},
+    square::Square,
+};
 
 struct Splitmix64 {
     state: u64,
@@ -6,9 +9,7 @@ struct Splitmix64 {
 
 impl Splitmix64 {
     const fn new() -> Self {
-        Splitmix64 {
-            state: 0,
-        }
+        Splitmix64 { state: 0 }
     }
 
     const fn next_int(&mut self) -> u64 {

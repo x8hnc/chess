@@ -1,13 +1,15 @@
-use std::{sync::Arc, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use crate::{
     board::{
         Board,
         movement::{Move, MoveResult},
         piece::Color,
-    }, game::{
-        engine, position::Position, transposition_table::TranspositionTable, zobrist::Zobrist
     },
+    game::{engine, position::Position, transposition_table::TranspositionTable, zobrist::Zobrist},
 };
 
 const ZOBRIST: Zobrist = Zobrist::new();
@@ -43,7 +45,12 @@ impl Chess {
 
     pub fn search(&mut self) -> (Move, Duration) {
         let now = Instant::now();
-        let best_move = engine::search(self.threads, self.position.clone(), self.depth, self.tt.clone());
+        let best_move = engine::search(
+            self.threads,
+            self.position.clone(),
+            self.depth,
+            self.tt.clone(),
+        );
         let elapsed = now.elapsed();
         (best_move, elapsed)
     }

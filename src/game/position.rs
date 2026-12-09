@@ -1,10 +1,13 @@
 use std::collections::HashMap;
 
-use crate::{board::{
-    Board,
-    movement::{Move, MoveResult},
-    piece::{Color, PIECE_TYPES, Piece},
-}, game::zobrist::Zobrist};
+use crate::{
+    board::{
+        Board,
+        movement::{Move, MoveResult},
+        piece::{Color, PIECE_TYPES, Piece},
+    },
+    game::zobrist::Zobrist,
+};
 
 #[derive(Clone)]
 pub struct Position {

@@ -1,5 +1,9 @@
 use std::{
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicI32, Ordering},
+        mpsc,
+    },
     thread::{self, JoinHandle},
 };
 
@@ -12,12 +16,22 @@ use crate::{
     },
 };
 
+struct Shared {
+    tt: Arc<TranspositionTable>,
+    best: Arc<Mutex<(i32, Move)>>,
+    alpha: Arc<AtomicI32>,
+}
+
 pub fn search(size: usize, position: Position, depth: usize, tt: Arc<TranspositionTable>) -> Move {
     let mut best_move = None;
     for current_depth in 1..=depth {
-        best_move = Some(
-            search_at_depth(size, position.clone(), current_depth, tt.clone())
-        );
+        best_move = Some(search_at_depth(
+            size,
+            position.clone(),
+            current_depth,
+            tt.clone(),
+            best_move,
+        ));
     }
 
     best_move.unwrap()
@@ -28,68 +42,96 @@ pub fn search_at_depth(
     position: Position,
     current_depth: usize,
     tt: Arc<TranspositionTable>,
+    best_move: Option<Move>,
 ) -> Move {
     let (sender, receiver) = mpsc::channel();
     let receiver = Arc::new(Mutex::new(receiver));
-
+    let best_alpha = Arc::new(AtomicI32::new(i32::MIN + 1));
     let mut threads = Vec::with_capacity(size);
 
-    let moves = position.find_legal_moves();
+    let mut moves = position.find_legal_moves();
 
-    for &movement in &moves {
-        sender.send(movement).unwrap();
+    if let Some(pv) = best_move {
+        if let Some(i) = moves.iter().position(|&m| m == pv) {
+            moves.remove(i);
+            moves.insert(0, pv);
+        }
     }
 
+    let best = Arc::new(Mutex::new((i32::MIN, moves[0])));
+
     for _ in 0..size {
+        let shared = Shared {
+            tt: tt.clone(),
+            best: best.clone(),
+            alpha: best_alpha.clone(),
+        };
+
         threads.push(worker(
             Arc::clone(&receiver),
             position.clone(),
-            moves[0],
-            i32::MIN,
             current_depth,
-            tt.clone(),
+            shared,
         ));
+    }
+
+    let first = moves[0];
+    let mut pos = position.clone();
+    pos.save();
+    pos.make_move(first, true);
+    let eval = -negamax(
+        &mut pos,
+        current_depth - 1,
+        i32::MIN + 1,
+        i32::MAX,
+        tt.clone(),
+    );
+    best_alpha.store(eval, Ordering::Relaxed);
+
+    for &movement in &moves[1..] {
+        sender.send(movement).unwrap();
     }
 
     drop(sender);
 
-    let mut best_move = moves[0];
-    let mut best_eval = i32::MIN;
     for thread in threads {
-        let (m, eval) = thread.join().unwrap();
-        if eval > best_eval {
-            best_eval = eval;
-            best_move = m;
-        }
+        thread.join().unwrap();
     }
 
-    best_move
+    best.lock().unwrap().1
 }
 
 fn worker(
     receiver: Arc<Mutex<mpsc::Receiver<Move>>>,
     mut position: Position,
-    mut best_move: Move,
-    mut best_eval: i32,
     current_depth: usize,
-    tt: Arc<TranspositionTable>,
-) -> JoinHandle<(Move, i32)> {
+    shared: Shared,
+) -> JoinHandle<()> {
     thread::spawn(move || {
         loop {
             let message = receiver.lock().unwrap().recv();
             match message {
                 Ok(movement) => {
+                    let alpha = shared.alpha.load(Ordering::Relaxed);
                     position.save();
                     position.make_move(movement, true);
 
-                    let eval =
-                        -negamax(&mut position, current_depth - 1, i32::MIN + 1, i32::MAX, tt.clone());
+                    let eval = -negamax(
+                        &mut position,
+                        current_depth - 1,
+                        -alpha,
+                        i32::MAX,
+                        shared.tt.clone(),
+                    );
 
                     position.undo();
 
-                    if eval > best_eval {
-                        best_eval = eval;
-                        best_move = movement;
+                    if eval > alpha {
+                        let mut best = shared.best.lock().unwrap();
+                        if eval > best.0 {
+                            shared.alpha.fetch_max(eval, Ordering::Relaxed);
+                            *best = (eval,  movement);
+                        }
                     }
                 }
                 Err(_) => {
@@ -97,8 +139,6 @@ fn worker(
                 }
             }
         }
-
-        (best_move, best_eval)
     })
 }
 
@@ -185,7 +225,7 @@ fn negamax(
             return score;
         }
 
-        if best <= score {
+        if best < score {
             best = score;
             best_move = m;
         }

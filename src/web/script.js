@@ -303,7 +303,7 @@ async function playBotMove() {
             console.error("Unknown bot response:", result);
             return;
         }
-        
+
         showStatus("");
         await handleTurn();
     } catch (error) {

@@ -1,4 +1,7 @@
-use std::{cmp::Ordering, fmt::{self, Display}};
+use std::{
+    cmp::Ordering,
+    fmt::{self, Display},
+};
 
 use crate::board::{piece::Piece, square::Square};
 
