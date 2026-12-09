@@ -25,7 +25,7 @@ impl Square {
     }
 
     pub fn is_on_board(self) -> bool {
-        self.column <= 7 && self.column >= 0 && self.row >=0 && self.row <= 7
+        self.column <= 7 && self.column >= 0 && self.row >= 0 && self.row <= 7
     }
 
     pub fn from_bitmap(bitmap: u64) -> Vec<Self> {
@@ -98,4 +98,3 @@ impl Display for Square {
         write!(f, "{}{}", file, rank)
     }
 }
-
