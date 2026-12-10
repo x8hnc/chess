@@ -1,9 +1,9 @@
-use std::{cell::UnsafeCell, sync::Mutex};
+use std::sync::Mutex;
 
 use crate::board::movement::Move;
 
 pub struct TranspositionTable {
-    entries: UnsafeCell<Vec<TTEntry>>,
+    entries: Vec<Mutex<TTEntry>>,
 }
 
 #[derive(Copy, Clone, Default)]
@@ -21,7 +21,6 @@ pub struct TTEntry {
     depth: u8,
     bound: Bound,
     best_move: Option<Move>,
-    lock: Mutex<()>,
 }
 
 pub struct TTData {
@@ -56,7 +55,6 @@ impl TTEntry {
             depth,
             score,
             bound,
-            lock: Mutex::new(()),
             best_move,
         }
     }
@@ -76,52 +74,36 @@ impl TranspositionTable {
         let count = 1 << size;
         let mut entries = Vec::with_capacity(count);
         for _ in 0..count {
-            entries.push(TTEntry::default());
+            entries.push(Mutex::new(TTEntry::default()));
         }
 
         Self {
-            entries: entries.into(),
+            entries
         }
     }
 
     fn hash_to_index(&self, hash: u64) -> usize {
-        let len = unsafe { &*self.entries.get() }.len();
+        let len = self.entries.len();
         (hash & (len - 1) as u64) as usize
     }
 
     pub fn insert(&self, entry: TTEntry) {
-        let index = self.hash_to_index(entry.hash);
-        let existing = &mut unsafe { &mut *self.entries.get() }[index];
-        let lock = existing.lock.lock();
-
-        if entry.depth < existing.depth {
-            return;
-        }
+        let mut existing = self.entries[self.hash_to_index(entry.hash)].lock().unwrap();
 
         existing.hash = entry.hash;
         existing.score = entry.score;
         existing.depth = entry.depth;
         existing.bound = entry.bound;
         existing.best_move = entry.best_move;
-
-        drop(lock);
     }
 
     pub fn get(&self, hash: u64) -> Option<TTData> {
-        let index = self.hash_to_index(hash);
-        let existing = &mut unsafe { &mut *self.entries.get() }[index];
-        let lock = existing.lock.lock();
-
+        let existing = self.entries[self.hash_to_index(hash)].lock().unwrap();
         if existing.hash != hash {
             return None;
         }
 
-        let data = existing.to_data();
-        drop(lock);
-
-        Some(data)
+        Some(existing.to_data())
     }
 }
 
-unsafe impl Send for TranspositionTable {}
-unsafe impl Sync for TranspositionTable {}

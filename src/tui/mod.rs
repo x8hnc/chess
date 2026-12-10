@@ -59,12 +59,13 @@ impl Tui {
 
                 self.chess.make_move(movement)
             } else {
-                let (bot_move, think_time) = self.chess.search();
+                let (bot_move, think_time, nodes) = self.chess.search();
                 tui_helper::print_message(
                     &format!(
-                        "Bot moved: {}, in {} seconds",
+                        "Bot moved: {}, in {} seconds, explored {} nodes",
                         bot_move,
                         think_time.as_secs_f64(),
+                        nodes,
                     )[..],
                 );
 

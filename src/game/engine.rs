@@ -1,10 +1,7 @@
 use std::{
     sync::{
-        Arc, Mutex,
-        atomic::{AtomicI32, Ordering},
-        mpsc,
-    },
-    thread::{self, JoinHandle},
+        Arc, Mutex, atomic::{AtomicI32, AtomicU64, Ordering}, mpsc,
+    }, thread::{self, JoinHandle},
 };
 
 use crate::{
@@ -20,10 +17,12 @@ struct Shared {
     tt: Arc<TranspositionTable>,
     best: Arc<Mutex<(i32, Move)>>,
     alpha: Arc<AtomicI32>,
+    nodes: Arc<AtomicU64>,
 }
 
-pub fn search(size: usize, position: Position, depth: usize, tt: Arc<TranspositionTable>) -> Move {
+pub fn search(size: usize, position: Position, depth: usize, tt: Arc<TranspositionTable>) -> (Move, u64) {
     let mut best_move = None;
+    let nodes = Arc::new(AtomicU64::new(0));
     for current_depth in 1..=depth {
         best_move = Some(search_at_depth(
             size,
@@ -31,10 +30,11 @@ pub fn search(size: usize, position: Position, depth: usize, tt: Arc<Transpositi
             current_depth,
             tt.clone(),
             best_move,
+            nodes.clone(),
         ));
     }
 
-    best_move.unwrap()
+    (best_move.unwrap(), nodes.load(Ordering::Relaxed))
 }
 
 pub fn search_at_depth(
@@ -43,6 +43,7 @@ pub fn search_at_depth(
     current_depth: usize,
     tt: Arc<TranspositionTable>,
     best_move: Option<Move>,
+    nodes: Arc<AtomicU64>,
 ) -> Move {
     let (sender, receiver) = mpsc::channel();
     let receiver = Arc::new(Mutex::new(receiver));
@@ -51,6 +52,8 @@ pub fn search_at_depth(
 
     let mut moves = position.find_legal_moves();
 
+    // iterative deepening found a best move in the last iteration
+    // put it first to take advantage of alpha beta pruning
     if let Some(pv) = best_move {
         if let Some(i) = moves.iter().position(|&m| m == pv) {
             moves.remove(i);
@@ -65,6 +68,7 @@ pub fn search_at_depth(
             tt: tt.clone(),
             best: best.clone(),
             alpha: best_alpha.clone(),
+            nodes: nodes.clone(),
         };
 
         threads.push(worker(
@@ -75,6 +79,8 @@ pub fn search_at_depth(
         ));
     }
 
+    // search the previously found best move on a single thread
+    // to get a good initial value for alpha
     let first = moves[0];
     let mut pos = position.clone();
     pos.save();
@@ -85,7 +91,9 @@ pub fn search_at_depth(
         i32::MIN + 1,
         i32::MAX,
         tt.clone(),
+        nodes.clone(),
     );
+    pos.undo();
     best_alpha.store(eval, Ordering::Relaxed);
 
     for &movement in &moves[1..] {
@@ -115,13 +123,13 @@ fn worker(
                     let alpha = shared.alpha.load(Ordering::Relaxed);
                     position.save();
                     position.make_move(movement, true);
-
                     let eval = -negamax(
                         &mut position,
                         current_depth - 1,
+                        i32::MIN + 1,
                         -alpha,
-                        i32::MAX,
                         shared.tt.clone(),
+                        shared.nodes.clone(),
                     );
 
                     position.undo();
@@ -148,7 +156,9 @@ fn negamax(
     mut alpha: i32,
     mut beta: i32,
     tt: Arc<TranspositionTable>,
+    nodes: Arc<AtomicU64>,
 ) -> i32 {
+    nodes.fetch_add(1, Ordering::Relaxed);
     if current_depth == 0 {
         return position.evaluate();
     }
@@ -217,7 +227,7 @@ fn negamax(
         position.save();
         position.make_move(m, true);
 
-        let score = -negamax(position, current_depth - 1, -beta, -alpha, tt.clone());
+        let score = -negamax(position, current_depth - 1, -beta, -alpha, tt.clone(), nodes.clone());
 
         position.undo();
 

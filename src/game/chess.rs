@@ -43,16 +43,16 @@ impl Chess {
         self.position.turn()
     }
 
-    pub fn search(&mut self) -> (Move, Duration) {
+    pub fn search(&mut self) -> (Move, Duration, u64) {
         let now = Instant::now();
-        let best_move = engine::search(
+        let (best_move, nodes) = engine::search(
             self.threads,
             self.position.clone(),
             self.depth,
             self.tt.clone(),
         );
         let elapsed = now.elapsed();
-        (best_move, elapsed)
+        (best_move, elapsed, nodes)
     }
 
     pub fn make_move(&mut self, movement: Move) -> MoveResult {
