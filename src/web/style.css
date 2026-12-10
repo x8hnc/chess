@@ -102,3 +102,27 @@ body {
 .last-move {
     background: #cdd26a;
 }
+
+.label {
+    text-shadow: none;
+    font-size: 2.3vh;
+    position: absolute;
+}
+
+.dark-label {
+    color: #b58863;
+}
+
+.light-label {
+    color: #f0d9b5;
+}
+
+.column-label {
+    top: 5px;
+    left: 5px;
+}
+
+.row-label {
+    bottom: 5px;
+    right: 5px;
+}

@@ -56,7 +56,9 @@ function createSquare(row, col) {
     const piece = position[row][col];
 
     if (piece !== "") {
-        square.textContent = unicodePieces[piece] || piece;
+        const piece_span = document.createElement("span");
+        piece_span.textContent = unicodePieces[piece] || piece;
+        square.appendChild(piece_span);
 
         square.classList.add(
             piece === piece.toUpperCase()
@@ -71,6 +73,38 @@ function createSquare(row, col) {
         selectedSquare.col === col
     ) {
         square.classList.add("selected");
+    }
+
+    if (row === 7) {
+        const label = document.createElement("span");
+        square.appendChild(label);
+        if ((row + col) % 2 === 0) {
+            label.classList.add("dark-label");
+            label.classList.add("row-label");
+            label.classList.add("label");
+        } else {
+            label.classList.add("light-label");
+            label.classList.add("row-label");
+            label.classList.add("label");
+        }
+
+        label.textContent = String.fromCharCode('a'.charCodeAt(0) + col);
+    }
+
+    if (col === 0) {
+        const label = document.createElement("span");
+        square.appendChild(label);
+        if ((row + col) % 2 === 0) {
+            label.classList.add("dark-label");
+            label.classList.add("column-label");
+            label.classList.add("label");
+        } else {
+            label.classList.add("light-label");
+            label.classList.add("column-label");
+            label.classList.add("label");
+        }
+
+        label.textContent = 7 - row + 1;
     }
 
     square.addEventListener("click", () => {
