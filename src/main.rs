@@ -1,36 +1,8 @@
+use chess::{options::Options, tui::Tui, web::web_server::WebServer};
 use std::collections::HashSet;
-
-use crate::{tui::Tui, web::web_server::WebServer};
-
-mod board;
-mod game;
-mod tui;
-mod web;
 
 // TODO: implement draw by insufficient material
 // TODO: implement black on the bottom for web ui
-
-struct Options {
-    play_white: bool,
-    thread_count: usize,
-    depth: usize,
-    force_white_bottom: bool,
-    run_tui: bool,
-    pvp: bool,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Self {
-            play_white: true,
-            thread_count: 20,
-            depth: 6,
-            force_white_bottom: false,
-            run_tui: false,
-            pvp: false,
-        }
-    }
-}
 
 fn main() -> Result<(), ()> {
     let args: Vec<String> = std::env::args().skip(1).collect();

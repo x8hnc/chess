@@ -1,7 +1,5 @@
 use crate::{
-    Options,
-    board::movement::{Move, MoveResult},
-    game::chess::Chess,
+    board::movement::{Move, MoveResult}, game::chess::Chess, options::Options,
 };
 
 pub mod terminal;

@@ -5,9 +5,7 @@ use std::{
 };
 
 use crate::{
-    Options,
-    board::movement::{Move, MoveResult},
-    game::chess::Chess,
+    board::movement::{Move, MoveResult}, game::chess::Chess, options::Options,
 };
 
 enum RequestType {
