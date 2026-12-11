@@ -1,9 +1,15 @@
+#[cfg(target_arch = "wasm32")]
+use std::cell::RefCell;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Mutex;
 
 use crate::board::movement::Move;
 
 pub struct TranspositionTable {
+    #[cfg(not(target_arch = "wasm32"))]
     entries: Vec<Mutex<TTEntry>>,
+    #[cfg(target_arch = "wasm32")]
+    entries: Vec<RefCell<TTEntry>>,
 }
 
 #[derive(Copy, Clone, Default)]
@@ -74,12 +80,14 @@ impl TranspositionTable {
         let count = 1 << size;
         let mut entries = Vec::with_capacity(count);
         for _ in 0..count {
+            #[cfg(not(target_arch = "wasm32"))]
             entries.push(Mutex::new(TTEntry::default()));
+
+            #[cfg(target_arch = "wasm32")]
+            entries.push(RefCell::new(TTEntry::default()));
         }
 
-        Self {
-            entries
-        }
+        Self { entries }
     }
 
     fn hash_to_index(&self, hash: u64) -> usize {
@@ -88,7 +96,11 @@ impl TranspositionTable {
     }
 
     pub fn insert(&self, entry: TTEntry) {
+        #[cfg(not(target_arch = "wasm32"))]
         let mut existing = self.entries[self.hash_to_index(entry.hash)].lock().unwrap();
+
+        #[cfg(target_arch = "wasm32")]
+        let mut existing = self.entries[self.hash_to_index(entry.hash)].borrow_mut();
 
         existing.hash = entry.hash;
         existing.score = entry.score;
@@ -98,7 +110,12 @@ impl TranspositionTable {
     }
 
     pub fn get(&self, hash: u64) -> Option<TTData> {
+        #[cfg(not(target_arch = "wasm32"))]
         let existing = self.entries[self.hash_to_index(hash)].lock().unwrap();
+
+        #[cfg(target_arch = "wasm32")]
+        let existing = self.entries[self.hash_to_index(hash)].borrow();
+
         if existing.hash != hash {
             return None;
         }
@@ -106,4 +123,3 @@ impl TranspositionTable {
         Some(existing.to_data())
     }
 }
-

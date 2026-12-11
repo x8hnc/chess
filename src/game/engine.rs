@@ -1,8 +1,10 @@
-use std::{
-    sync::{
-        Arc, Mutex, atomic::{AtomicI32, AtomicU64, Ordering}, mpsc,
-    }, thread::{self, JoinHandle},
-};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{sync::{
+    Arc, Mutex, atomic::{AtomicI32, AtomicU64, Ordering}, mpsc,
+}, thread::{self, JoinHandle}};
+
+#[cfg(target_arch = "wasm32")]
+use std::sync::Arc;
 
 use crate::{
     board::movement::Move,
@@ -13,6 +15,7 @@ use crate::{
     },
 };
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Shared {
     tt: Arc<TranspositionTable>,
     best: Arc<Mutex<(i32, Move)>>,
@@ -20,11 +23,26 @@ struct Shared {
     nodes: Arc<AtomicU64>,
 }
 
-pub fn search(size: usize, position: Position, depth: usize, tt: Arc<TranspositionTable>) -> (Move, u64) {
+pub fn search(
+    size: usize,
+    position: Position,
+    depth: usize,
+    tt: Arc<TranspositionTable>,
+) -> (Move, u64) {
+    #[cfg(target_arch = "wasm32")]
+    let _ = size;
+
     let mut best_move = None;
+
+    #[cfg(not(target_arch = "wasm32"))]
     let nodes = Arc::new(AtomicU64::new(0));
+
+    #[cfg(target_arch = "wasm32")]
+    let nodes = 0;
+
     for current_depth in 1..=depth {
-        best_move = Some(search_at_depth(
+        #[cfg(not(target_arch = "wasm32"))]
+        let best_move_iter = Some(search_at_depth_parallel(
             size,
             position.clone(),
             current_depth,
@@ -32,12 +50,75 @@ pub fn search(size: usize, position: Position, depth: usize, tt: Arc<Transpositi
             best_move,
             nodes.clone(),
         ));
+
+        #[cfg(target_arch = "wasm32")]
+        let best_move_iter = Some(search_at_depth_iterative(
+            position.clone(),
+            current_depth,
+            tt.clone(),
+            best_move,
+        ));
+
+        best_move = best_move_iter;
     }
 
-    (best_move.unwrap(), nodes.load(Ordering::Relaxed))
+    #[cfg(not(target_arch = "wasm32"))]
+    let result = (best_move.unwrap(), nodes.load(Ordering::Relaxed));
+
+    #[cfg(target_arch = "wasm32")]
+    let result = (best_move.unwrap(), nodes);
+
+    result
 }
 
-pub fn search_at_depth(
+#[cfg(target_arch = "wasm32")]
+fn search_at_depth_iterative(
+    mut position: Position,
+    current_depth: usize,
+    tt: Arc<TranspositionTable>,
+    best_move: Option<Move>,
+) -> Move {
+    let mut moves = position.find_legal_moves();
+
+    // iterative deepening found a best move in the last iteration
+    // put it first to take advantage of alpha beta pruning
+    if let Some(pv) = best_move {
+        if let Some(i) = moves.iter().position(|&m| m == pv) {
+            moves.remove(i);
+            moves.insert(0, pv);
+        }
+    }
+
+    let mut best = moves[0];
+    let mut best_score = i32::MIN;
+
+    for movement in moves {
+        position.save();
+        position.make_move(movement, true);
+        let eval = -negamax(
+            &mut position,
+            current_depth - 1,
+            i32::MIN + 1,
+            i32::MAX,
+            tt.clone(),
+        );
+
+        position.undo();
+        if eval >= Chess::CHECKMATE_SCORE {
+            return movement;
+        }
+
+        if best_score < eval {
+            best_score = eval;
+            best = movement;
+        }
+    }
+
+    best
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn search_at_depth_parallel(
     size: usize,
     position: Position,
     current_depth: usize,
@@ -109,6 +190,7 @@ pub fn search_at_depth(
     best.lock().unwrap().1
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn worker(
     receiver: Arc<Mutex<mpsc::Receiver<Move>>>,
     mut position: Position,
@@ -138,7 +220,7 @@ fn worker(
                         let mut best = shared.best.lock().unwrap();
                         if eval > best.0 {
                             shared.alpha.fetch_max(eval, Ordering::Relaxed);
-                            *best = (eval,  movement);
+                            *best = (eval, movement);
                         }
                     }
                 }
@@ -156,9 +238,11 @@ fn negamax(
     mut alpha: i32,
     mut beta: i32,
     tt: Arc<TranspositionTable>,
-    nodes: Arc<AtomicU64>,
+    #[cfg(not(target_arch = "wasm32"))] nodes: Arc<AtomicU64>,
 ) -> i32 {
+    #[cfg(not(target_arch = "wasm32"))]
     nodes.fetch_add(1, Ordering::Relaxed);
+
     if current_depth == 0 {
         return position.evaluate();
     }
@@ -227,7 +311,15 @@ fn negamax(
         position.save();
         position.make_move(m, true);
 
-        let score = -negamax(position, current_depth - 1, -beta, -alpha, tt.clone(), nodes.clone());
+        let score = -negamax(
+            position,
+            current_depth - 1,
+            -beta,
+            -alpha,
+            tt.clone(),
+            #[cfg(not(target_arch = "wasm32"))]
+            nodes.clone(),
+        );
 
         position.undo();
 

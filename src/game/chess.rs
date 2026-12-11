@@ -1,7 +1,10 @@
 use std::{
     sync::Arc,
-    time::{Duration, Instant},
 };
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+use std::time::Duration;
 
 use crate::{
     board::{
@@ -44,6 +47,7 @@ impl Chess {
     }
 
     pub fn search(&mut self) -> (Move, Duration, u64) {
+        #[cfg(not(target_arch = "wasm32"))]
         let now = Instant::now();
         let (best_move, nodes) = engine::search(
             self.threads,
@@ -51,7 +55,13 @@ impl Chess {
             self.depth,
             self.tt.clone(),
         );
+
+        #[cfg(not(target_arch = "wasm32"))]
         let elapsed = now.elapsed();
+
+        #[cfg(target_arch = "wasm32")]
+        let elapsed = Duration::from_secs(0);
+
         (best_move, elapsed, nodes)
     }
 
