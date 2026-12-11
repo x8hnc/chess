@@ -90,7 +90,7 @@ fn search_at_depth_iterative(
     }
 
     let mut best = moves[0];
-    let mut best_score = i32::MIN;
+    let mut best_score = i32::MIN + 1;
 
     for movement in moves {
         position.save();
@@ -98,7 +98,7 @@ fn search_at_depth_iterative(
         let eval = -negamax(
             &mut position,
             current_depth - 1,
-            i32::MIN + 1,
+            -best_score,
             i32::MAX,
             tt.clone(),
         );

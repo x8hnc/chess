@@ -78,9 +78,9 @@ impl<'a> WebServer<'a> {
         let _ = buf_reader.read_line(&mut request_line);
 
         match request_line.trim() {
-            "GET / HTTP/1.1" => fs::read_to_string("src/web/index.html").into(),
-            "GET /style.css HTTP/1.1" => fs::read_to_string("src/web/style.css").into(),
-            "GET /script.js HTTP/1.1" => fs::read_to_string("src/web/script.js").into(),
+            "GET / HTTP/1.1" => fs::read_to_string("web/index.html").into(),
+            "GET /style.css HTTP/1.1" => fs::read_to_string("web/style.css").into(),
+            "GET /script.js HTTP/1.1" => fs::read_to_string("web/script.js").into(),
             "GET /turn HTTP/1.1" => RequestType::Turn,
             "GET /board HTTP/1.1" => RequestType::Sync,
             "POST /bot_move HTTP/1.1" => RequestType::BotMove,
